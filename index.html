@@ -1,45 +1,399 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Countdown Timer</title>
-    <style>
-        body { font-family: Arial, sans-serif; text-align: center; }
-        #countdown { font-size: 48px; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课程作业 DDL 管理表</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+/* ============ CSS 层：只管外观，不管内容和功能 ============ */
+*{box-sizing:border-box;}
+body{
+  font-family:"Microsoft YaHei",system-ui,sans-serif;
+  background:#f7f8fa;color:#1f2329;margin:0;padding:32px 16px;
+}
+.wrap{max-width:940px;margin:0 auto;}
+header{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:20px;flex-wrap:wrap;gap:12px;
+}
+h1{font-size:22px;font-weight:600;margin:0;}
+.actions{display:flex;gap:10px;}
+button{
+  font-size:14px;padding:8px 16px;border:none;border-radius:8px;
+  cursor:pointer;background:#1a73e8;color:#fff;
+}
+button:hover{background:#1557b0;}
+button.ghost{background:#eef1f5;color:#1f2329;}
+button.ghost:hover{background:#e2e6ec;}
+button.danger{background:#e74c3c;}
+button.danger:hover{background:#c0392b;}
+.form{
+  display:flex;gap:10px;flex-wrap:wrap;background:#fff;padding:16px;
+  border:1px solid #e5e8ec;border-radius:12px;margin-bottom:16px;
+}
+.form input{
+  flex:1;min-width:140px;font-size:14px;padding:9px 12px;
+  border:1px solid #d5d9df;border-radius:8px;
+}
+table{
+  width:100%;border-collapse:collapse;background:#fff;
+  border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06);
+}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid #eef0f3;font-size:14px;}
+th{background:#f2f4f7;color:#5f6672;font-weight:600;}
+tr:last-child td{border-bottom:none;}
+tr.done td{color:#a0a6b0;text-decoration:line-through;}
+td.deadline{white-space:nowrap;font-variant-numeric:tabular-nums;}
+td.ops button{padding:5px 10px;font-size:12px;}
+.pastebox{
+  background:#fff;padding:16px;border:1px solid #e5e8ec;border-radius:12px;margin-bottom:16px;
+}
+.pastebox textarea{
+  width:100%;min-height:150px;font-size:14px;padding:12px;
+  border:1px solid #d5d9df;border-radius:8px;resize:vertical;font-family:inherit;line-height:1.6;
+}
+.pastebox .btns{margin-top:10px;display:flex;gap:10px;}
+.pastebox .lbl{display:block;font-size:12px;color:#5f6672;margin-bottom:6px;}
+.pastebox .course-input{
+  width:100%;font-size:14px;padding:9px 12px;margin-bottom:12px;
+  border:1px solid #d5d9df;border-radius:8px;font-family:inherit;
+}
+.tip{font-size:12px;color:#8a9099;margin-top:14px;line-height:1.7;}
+.count{font-size:13px;color:#5f6672;margin-top:12px;}
+.empty{text-align:center;color:#a0a6b0;padding:32px!important;}
+</style>
 </head>
 <body>
-    <h1>Countdown to March 4, 2026</h1>
-    <div id="countdown"></div>
-    
-    <script>
-        // Set the date we're counting down to
-        const countDownDate = new Date("2026-03-04T06:21:06Z").getTime();
+<div class="wrap">
 
-        // Update the count down every 1 second
-        const x = setInterval(function() {
-            // Get today's date and time
-            const now = new Date().getTime();
+  <header>
+    <h1>课程作业 DDL 管理表</h1>
+    <div class="actions">
+      <button id="newBtn">+ 新建</button>
+      <button id="pasteBtn" class="ghost">粘贴导入</button>
+      <button id="importBtn" class="ghost">导入 TXT</button>
+      <input type="file" id="fileInput" accept=".txt" hidden>
+    </div>
+  </header>
 
-            // Find the distance between now and the count down date
-            const distance = countDownDate - now;
+  <!-- 新建 / 编辑共用的表单，默认藏起来，点“新建”或“编辑”才显示 -->
+  <div class="form" id="form" hidden>
+    <input id="fCourse" placeholder="课程名称">
+    <input id="fTask" placeholder="具体作业">
+    <input id="fDeadline" placeholder="截止时间 2026-12-01 23:59">
+    <button id="saveBtn">保存</button>
+    <button id="cancelBtn" class="ghost">取消</button>
+  </div>
 
-            // Time calculations for days, hours, minutes and seconds
-            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+  <!-- 粘贴导入面板：默认藏起来，点“粘贴导入”才显示 -->
+  <div class="pastebox" id="pastebox" hidden>
+    <label class="lbl" for="courseList">你的课程名（用逗号隔开，程序靠这张清单拆「课程」和「作业」）：</label>
+    <input class="course-input" id="courseList" placeholder="例如：高数,毛概,英语,数据结构,线代">
+    <textarea id="pasteArea" placeholder="每行一条，格式：日期 空格 课程作业连写。&#10;例如：&#10;2026-12-01 高数第三章习题&#10;2026-12-05 毛概读书报告一个半小时&#10;日期开头、后面整段当作业，自动按日期排序。"></textarea>
+    <div class="btns">
+      <button id="pasteOkBtn">导入这些</button>
+      <button id="pasteCancelBtn" class="ghost">取消</button>
+    </div>
+  </div>
 
-            // Display the result in the countdown div
-            document.getElementById("countdown").innerHTML = days + "d " + hours + "h " + minutes + "m " + seconds + "s ";
+  <table>
+    <thead>
+      <tr>
+        <th style="width:20%">课程名称</th>
+        <th>具体作业</th>
+        <th style="width:20%">截止时间</th>
+        <th style="width:10%">完成</th>
+        <th style="width:14%">操作</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
 
-            // If the countdown is finished, write some text 
-            if (distance < 0) {
-                clearInterval(x);
-                document.getElementById("countdown").innerHTML = "Countdown Finished!";
-            }
-        }, 1000);
-    </script>
+  <p class="count" id="count"></p>
+  <p class="tip">
+    <b>用「粘贴导入」（Word 复制文字贴进来）：</b>先在上方填好你的课程名清单，程序靠它把「高数第三章习题」拆成课程+作业。<br>
+    每行格式：<b>日期 空格 课程作业连写</b>。例：2026-12-01 高数第三章习题　｜　2026-12-05 毛概读书报告一个半小时<br>
+    作业里的补充说明（如“一个半小时”）会整段保留；没匹配到课程清单的标为「(未识别)」，不会丢数据。<br>
+    日期支持 12-1 / 12月1日 / 2026-12-01。没写年份按<b>从今天往后的时间线</b>补：已经过去的月份算明年——所以 12.10 排在明年 1.5 前面。<br>
+    「导入 TXT」留给旧格式：课程,作业,截止时间。数据存在本机浏览器，关掉再开不会丢。
+  </p>
+
+</div>
+
+<script>
+/* ============ JS 层：只管行为——新建 / 勾选 / 删除 / 修改 / 排序 / 导入 ============ */
+
+// 这里用的是 W2 认过的三个标志：var（盒子）、function（动作）、id=（元素名字）
+var KEY = "w3_ddl_tasks";                                   // 本地存储的“格子名”
+var CKEY = "w3_course_list";                                // 课程名清单也存起来，下次不用重填
+var tasks = JSON.parse(localStorage.getItem(KEY) || "[]");  // 所有作业装在这个盒子里
+var editingId = null;                                       // 正在编辑哪条，null 表示“新建”
+document.getElementById("courseList").value = localStorage.getItem(CKEY) || "";  // 回填上次填的课程名
+
+// 一次性迁移：旧版把没写年份的日期都补成今年，导致“明年1月”排到“今年12月”前面。
+// 只重算程序自动补出来的那些（时间是 00:00 的），带具体时间的手填日期不动。
+var MKEY = "w3_date_rule_v2";
+var fixedCount = 0;
+if(!localStorage.getItem(MKEY)){
+  tasks.forEach(function(t){
+    var m = String(t.deadline || "").match(/^\d{4}-(\d{1,2}-\d{1,2} 00:00)$/);
+    if(m){
+      var nd = normDate(m[1]);   // 去掉旧年份，按新规则重补
+      if(nd !== t.deadline){ t.deadline = nd; fixedCount++; }
+    }
+  });
+  localStorage.setItem(MKEY, "1");
+  save();
+}
+
+// 把 tasks 写回浏览器本地存储——这就是“刷新后还在”的秘密
+function save(){
+  localStorage.setItem(KEY, JSON.stringify(tasks));
+}
+
+// 把 tasks 画成表格行。每次数据变了都喊它重画一遍
+function render(){
+  // 排序：按完整时间线（真·年月日时分）从近到远，不是按月份数字小就排前面
+  tasks.sort(function(a,b){ return toStamp(a.deadline) - toStamp(b.deadline); });
+
+  var tbody = document.getElementById("tbody");
+  if(tasks.length === 0){
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">还没有作业，点右上角「新建」「粘贴导入」或「导入 TXT」开始</td></tr>';
+  } else {
+    var html = "";
+    tasks.forEach(function(t){
+      // 防止输入里的 < > 破坏页面
+      var c = escapeHtml(t.course), j = escapeHtml(t.task), d = escapeHtml(t.deadline);
+      html += "<tr class='" + (t.done ? "done" : "") + "'>" +
+        "<td>" + c + "</td>" +
+        "<td>" + j + "</td>" +
+        "<td class='deadline'>" + d + "</td>" +
+        "<td><input type='checkbox' " + (t.done ? "checked" : "") +
+            " onclick='toggleDone(\"" + t.id + "\")'></td>" +
+        "<td class='ops'>" +
+          "<button onclick='editTask(\"" + t.id + "\")'>编辑</button> " +
+          "<button class='danger' onclick='delTask(\"" + t.id + "\")'>删除</button>" +
+        "</td>" +
+      "</tr>";
+    });
+    tbody.innerHTML = html;
+  }
+
+  var doneCount = tasks.filter(function(t){ return t.done; }).length;
+  var extra = fixedCount ? "　（已按新时间线修正 " + fixedCount + " 条旧日期）" : "";
+  document.getElementById("count").textContent =
+    "共 " + tasks.length + " 项作业，已完成 " + doneCount + " 项" + extra;
+}
+
+// 把日期文字转成真正的时间戳数字。排序只认这个数字，不认字符串长相
+// 不管你填 2026-1-5、1.5、12月5日，最后都变成同一个可比的时间点
+function toStamp(s){
+  var x = String(s || "").trim().replace(" ", "T");
+  if(/T\d{1,2}:\d{2}$/.test(x)) x += ":00";
+  var n = Date.parse(x);
+  return isNaN(n) ? 0 : n;   // 认不出的丢到最后，不让它插队
+}
+
+// 小工具：转义特殊字符
+function escapeHtml(s){
+  return String(s).replace(/[&<>"]/g, function(ch){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch];
+  });
+}
+
+// 新建：清空表单、显示出来，状态设为“新建”
+function openNew(){
+  editingId = null;
+  document.getElementById("fCourse").value = "";
+  document.getElementById("fTask").value = "";
+  document.getElementById("fDeadline").value = "";
+  document.getElementById("form").hidden = false;
+  document.getElementById("fCourse").focus();
+}
+
+// 编辑：把这条的数据填进表单，状态设为“编辑这条”
+function editTask(id){
+  var t = tasks.find(function(x){ return x.id === id; });
+  if(!t) return;
+  editingId = id;
+  document.getElementById("fCourse").value = t.course;
+  document.getElementById("fTask").value = t.task;
+  document.getElementById("fDeadline").value = t.deadline;
+  document.getElementById("form").hidden = false;
+}
+
+// 保存：判断是新建还是编辑，然后写回、重画
+function saveTask(){
+  var c = document.getElementById("fCourse").value.trim();
+  var j = document.getElementById("fTask").value.trim();
+  var d = document.getElementById("fDeadline").value.trim();
+  if(!c || !j || !d){ alert("三项都要填哦"); return; }
+  d = normDate(d);   // 手填的 1.5 / 12月5日 也走同一套规则，排序才统一
+
+  if(editingId){
+    var t = tasks.find(function(x){ return x.id === editingId; });
+    t.course = c; t.task = j; t.deadline = d;
+  } else {
+    tasks.push({ id: String(Date.now()), course: c, task: j, deadline: d, done: false });
+  }
+  document.getElementById("form").hidden = true;
+  save(); render();
+}
+
+// 勾选完成：找到这条，把 done 反过来
+function toggleDone(id){
+  var t = tasks.find(function(x){ return x.id === id; });
+  t.done = !t.done;
+  save(); render();
+}
+
+// 删除：确认后从盒子里去掉
+function delTask(id){
+  if(!confirm("确定删除这条作业吗？")) return;
+  tasks = tasks.filter(function(x){ return x.id !== id; });
+  save(); render();
+}
+
+// 把日期统一成 2026-12-01 23:59 这种格式，不然 12-1 和 12-01 排序会乱
+// 支持 2026-12-01 / 2026/12/1 / 12-1 / 12月1日 / 12.1
+// 关键：没写年份时按“从今天往后的时间线”补——月日已经过去就算明年。
+// 于是 12.10 → 今年12月10日；1.5 → 明年1月5日；12.10 自然排在 1.5 前面。
+function normDate(s){
+  var t = s.trim()
+    .replace(/月/g, "-").replace(/日/g, "")
+    .replace(/[\/.]/g, "-")
+    .replace(/\s+/g, " ").trim();
+  var m = t.match(/^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})(?: (\d{1,2}):(\d{2}))?/);
+  if(!m) return s;
+
+  var y = m[1];
+  if(!y){
+    var now = new Date();
+    var mm = Number(m[2]), dd = Number(m[3]);
+    var passed = (mm < now.getMonth() + 1) ||
+                 (mm === now.getMonth() + 1 && dd < now.getDate());
+    y = String(passed ? now.getFullYear() + 1 : now.getFullYear());
+  }
+  var p = function(n){ return String(n).padStart(2, "0"); };
+  return y + "-" + p(m[2]) + "-" + p(m[3]) +
+         " " + (m[4] ? p(m[4]) + ":" + m[5] : "00:00");
+}
+
+// 从行首抠出日期 → {date, rest}，抠不到返回 null
+// 这是你的格式：日期在最前面，空格后面直接是课程作业
+function headDate(line){
+  var m = line.match(/^\s*((?:\d{4}[-/.]\s*)?\d{1,2}\s*[-/.月]\s*\d{1,2}\s*日?(?:[ T]\s*\d{1,2}:\d{2})?)\s+(.+)$/);
+  if(!m) return null;
+  return { date: normDate(m[1]), rest: m[2].trim() };
+}
+
+// 读课程名清单，逗号/顿号/空格隔开都行。长的排前面，避免“高数”抢走“高等数学”
+function getCourseList(){
+  var raw = document.getElementById("courseList").value || "";
+  return raw.split(/[,，、\s]+/).filter(Boolean)
+            .sort(function(a,b){ return b.length - a.length; });
+}
+
+// 用课程清单把“高数第三章习题”拆成 ["高数", "第三章习题"]
+function splitCourseTask(rest){
+  var list = getCourseList();
+  for(var i=0;i<list.length;i++){
+    var name = list[i].trim();
+    if(!name) continue;
+    if(rest.indexOf(name) === 0){
+      var task = rest.slice(name.length).replace(/^[\s,，、:：\-]+/, "").trim();
+      if(task) return [name, task];
+    }
+  }
+  return ["(未识别)", rest];   // 没匹配到也整段保留，绝不丢数据
+}
+
+// 解析一行文字 → [课程, 作业, 截止时间]，拆不出就返回 null
+function parseLine(raw){
+  var line = raw.trim()
+    .replace(/^[\s•·●▪◦\-—]+/, "")     // 去掉行首项目符号
+    .replace(/^\d+[、\)）]\s*/, "")     // 去掉行首序号 1、1)（不含点号，避免误删 12.10 这种日期）
+    .replace(/\u3000/g, " ")           // 全角空格转半角
+    .trim();
+  if(!line) return null;
+
+  // 情形A（你的习惯）：日期在开头 —— “2026-12-01 高数第三章习题”
+  var hd = headDate(line);
+  if(hd){
+    var ct = splitCourseTask(hd.rest);
+    return [ct[0], ct[1], hd.date];
+  }
+
+  // 情形B（兼容旧格式）：日期在结尾 —— “高数,第三章习题,2026-12-01 23:59”
+  var m = line.match(/^(.*?)[\s,，\t]+(\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?)\s*$/);
+  if(!m) return null;
+  var h = m[1].trim();
+  if(!h) return null;
+  var parts = h.split(/[\s,，\t]+/).filter(Boolean);
+  if(parts.length < 2) return null;
+  return [parts[0], parts.slice(1).join(" "), normDate(m[2])];
+}
+
+// 导入：逐行解析 → 加进 tasks → 自动排序重画（文件导入和粘贴导入都走这里）
+function importTxt(content){
+  var lines = content.split(/\r?\n/);
+  var added = 0, skipped = 0;
+  lines.forEach(function(line){
+    var p = parseLine(line);
+    if(!p){ if(line.trim()) skipped++; return; }
+    tasks.push({
+      id: String(Date.now()) + Math.random().toString(36).slice(2,6),
+      course: p[0], task: p[1], deadline: p[2], done: false
+    });
+    added++;
+  });
+  save(); render();
+  alert("导入完成：成功 " + added + " 条，跳过 " + skipped + " 条。\n被跳过的行可检查是否缺课程、作业或时间。");
+}
+
+/* ===== 事件绑定：把按钮和动作连起来 ===== */
+document.getElementById("newBtn").onclick = openNew;
+document.getElementById("saveBtn").onclick = saveTask;
+document.getElementById("cancelBtn").onclick = function(){
+  document.getElementById("form").hidden = true;
+};
+
+// 粘贴导入：点按钮展开面板 → 点“导入这些”把文字交给 importTxt
+document.getElementById("pasteBtn").onclick = function(){
+  document.getElementById("pastebox").hidden = false;
+  document.getElementById("pasteArea").focus();
+};
+document.getElementById("pasteOkBtn").onclick = function(){
+  var text = document.getElementById("pasteArea").value;
+  if(!text.trim()){ alert("先粘贴点内容再导入"); return; }
+  // 记住课程清单，下次打开还在
+  localStorage.setItem(CKEY, document.getElementById("courseList").value);
+  importTxt(text);
+  document.getElementById("pasteArea").value = "";
+  document.getElementById("pastebox").hidden = true;
+};
+document.getElementById("pasteCancelBtn").onclick = function(){
+  document.getElementById("pastebox").hidden = true;
+};
+
+// 点“导入 TXT”其实是去点那个藏起来的文件选择框
+document.getElementById("importBtn").onclick = function(){
+  document.getElementById("fileInput").click();
+};
+// 用户选完文件后，读内容交给 importTxt
+document.getElementById("fileInput").onchange = function(e){
+  var file = e.target.files[0];
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(ev){ importTxt(ev.target.result); };
+  reader.readAsText(file, "UTF-8");
+  e.target.value = "";   // 清空，方便下次导入同一个文件也能触发
+
+};
+
+// 页面一打开，先画一遍
+render();
+</script>
 </body>
 </html>
